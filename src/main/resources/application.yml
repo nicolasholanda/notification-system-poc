@@ -1,0 +1,73 @@
+spring:
+  application:
+    name: notification-system-poc
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:notifications}
+    username: ${POSTGRES_USER:notifications}
+    password: ${POSTGRES_PASSWORD:notifications}
+    hikari:
+      maximum-pool-size: 20
+      pool-name: notification-pool
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      lettuce:
+        pool:
+          max-active: 32
+          max-idle: 16
+          min-idle: 4
+
+server:
+  shutdown: graceful
+
+notification:
+  stream:
+    key: notifications.dispatch
+    dead-letter-key: notifications.dead-letter
+    consumer-group: dispatchers
+    batch-size: 50
+    block-timeout: PT2S
+  outbox:
+    batch-size: ${NOTIFICATION_OUTBOX_BATCH_SIZE:200}
+    poll-interval: ${NOTIFICATION_OUTBOX_POLL_INTERVAL:500}
+  dispatch:
+    workers: ${NOTIFICATION_DISPATCH_WORKERS:4}
+    max-attempts: ${NOTIFICATION_DISPATCH_MAX_ATTEMPTS:5}
+    base-backoff: ${NOTIFICATION_DISPATCH_BASE_BACKOFF:PT1S}
+    max-backoff: ${NOTIFICATION_DISPATCH_MAX_BACKOFF:PT2M}
+    idempotency-ttl: PT24H
+  provider:
+    failure-rate: ${NOTIFICATION_PROVIDER_FAILURE_RATE:0.1}
+    min-latency: ${NOTIFICATION_PROVIDER_MIN_LATENCY:PT0.005S}
+    max-latency: ${NOTIFICATION_PROVIDER_MAX_LATENCY:PT0.04S}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.nicolasholanda.notification: INFO
