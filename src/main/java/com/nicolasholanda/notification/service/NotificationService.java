@@ -82,6 +82,23 @@ public class NotificationService {
         return outboxRepository.countByPublishedAtIsNull();
     }
 
+    @Transactional
+    public UserPreference upsertPreference(String recipientId, Channel channel, String destination, boolean enabled) {
+        Instant now = Instant.now();
+        return preferenceRepository.findByRecipientIdAndChannel(recipientId, channel)
+                .map(existing -> {
+                    existing.update(destination, enabled, now);
+                    return existing;
+                })
+                .orElseGet(() -> preferenceRepository.save(
+                        new UserPreference(UUID.randomUUID(), recipientId, channel, destination, enabled, now)));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserPreference> preferencesOf(String recipientId) {
+        return preferenceRepository.findByRecipientId(recipientId);
+    }
+
     private List<UserPreference> resolveTargets(String recipientId, Set<Channel> requestedChannels) {
         List<UserPreference> enabled = preferenceRepository.findByRecipientIdAndEnabledTrue(recipientId);
         if (requestedChannels == null || requestedChannels.isEmpty()) {
