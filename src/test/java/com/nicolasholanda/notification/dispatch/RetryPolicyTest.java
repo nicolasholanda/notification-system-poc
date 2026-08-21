@@ -71,7 +71,7 @@ class RetryPolicyTest {
         return new AppProperties(
                 new AppProperties.Stream("s", "dlq", "g", 10, Duration.ofSeconds(2)),
                 new AppProperties.Outbox(100, 500L),
-                new AppProperties.Dispatch(2, maxAttempts, base, cap, Duration.ofHours(24)),
+                new AppProperties.Dispatch(2, maxAttempts, base, cap, Duration.ofSeconds(30), Duration.ofHours(24)),
                 new AppProperties.Provider(BigDecimal.ZERO, Duration.ofMillis(1), Duration.ofMillis(2)));
     }
 }

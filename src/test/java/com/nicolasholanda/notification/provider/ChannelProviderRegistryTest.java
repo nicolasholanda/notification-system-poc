@@ -105,7 +105,8 @@ class ChannelProviderRegistryTest {
         return new AppProperties(
                 new AppProperties.Stream("s", "dlq", "g", 10, Duration.ofSeconds(2)),
                 new AppProperties.Outbox(100, 500L),
-                new AppProperties.Dispatch(2, 5, Duration.ofSeconds(1), Duration.ofMinutes(2), Duration.ofHours(24)),
+                new AppProperties.Dispatch(2, 5, Duration.ofSeconds(1), Duration.ofMinutes(2),
+                        Duration.ofSeconds(30), Duration.ofHours(24)),
                 new AppProperties.Provider(failureRate, Duration.ofMillis(1), Duration.ofMillis(2)));
     }
 }

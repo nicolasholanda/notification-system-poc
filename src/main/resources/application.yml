@@ -53,6 +53,7 @@ notification:
     max-attempts: ${NOTIFICATION_DISPATCH_MAX_ATTEMPTS:5}
     base-backoff: ${NOTIFICATION_DISPATCH_BASE_BACKOFF:PT1S}
     max-backoff: ${NOTIFICATION_DISPATCH_MAX_BACKOFF:PT2M}
+    visibility-timeout: ${NOTIFICATION_DISPATCH_VISIBILITY_TIMEOUT:PT30S}
     idempotency-ttl: PT24H
   provider:
     failure-rate: ${NOTIFICATION_PROVIDER_FAILURE_RATE:0.1}

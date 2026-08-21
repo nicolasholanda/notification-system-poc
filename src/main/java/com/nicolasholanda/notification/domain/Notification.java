@@ -68,19 +68,23 @@ public class Notification {
     }
 
     public void recomputeStatus(Instant now) {
-        if (attempts.isEmpty()) {
+        recomputeStatus(now, attempts);
+    }
+
+    public void recomputeStatus(Instant now, List<DeliveryAttempt> currentAttempts) {
+        if (currentAttempts.isEmpty()) {
             status = NotificationStatus.FAILED;
             updatedAt = now;
             return;
         }
-        boolean allTerminal = attempts.stream().allMatch(a -> a.getStatus().isTerminal());
+        boolean allTerminal = currentAttempts.stream().allMatch(a -> a.getStatus().isTerminal());
         if (!allTerminal) {
             status = NotificationStatus.DISPATCHING;
             updatedAt = now;
             return;
         }
-        long delivered = attempts.stream().filter(a -> a.getStatus() == DeliveryStatus.DELIVERED).count();
-        long failed = attempts.stream().filter(a -> a.getStatus() == DeliveryStatus.FAILED).count();
+        long delivered = currentAttempts.stream().filter(a -> a.getStatus() == DeliveryStatus.DELIVERED).count();
+        long failed = currentAttempts.stream().filter(a -> a.getStatus() == DeliveryStatus.FAILED).count();
         if (failed == 0) {
             status = NotificationStatus.COMPLETED;
         } else if (delivered == 0) {

@@ -2,10 +2,12 @@ package com.nicolasholanda.notification.dispatch;
 
 import com.nicolasholanda.notification.config.AppProperties;
 import com.nicolasholanda.notification.domain.DeliveryAttempt;
+import com.nicolasholanda.notification.domain.DeliveryStatus;
 import com.nicolasholanda.notification.domain.Notification;
 import com.nicolasholanda.notification.provider.ChannelProviderRegistry;
 import com.nicolasholanda.notification.provider.ProviderException;
 import com.nicolasholanda.notification.repository.DeliveryAttemptRepository;
+import com.nicolasholanda.notification.repository.NotificationRepository;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +51,7 @@ public class DispatchWorker {
     private final StringRedisTemplate redis;
     private final AppProperties properties;
     private final DeliveryAttemptRepository attemptRepository;
+    private final NotificationRepository notificationRepository;
     private final ChannelProviderRegistry providers;
     private final RetryPolicy retryPolicy;
     private final DeadLetterPublisher deadLetters;
@@ -61,6 +64,7 @@ public class DispatchWorker {
     public DispatchWorker(StringRedisTemplate redis,
                           AppProperties properties,
                           DeliveryAttemptRepository attemptRepository,
+                          NotificationRepository notificationRepository,
                           ChannelProviderRegistry providers,
                           RetryPolicy retryPolicy,
                           DeadLetterPublisher deadLetters,
@@ -69,6 +73,7 @@ public class DispatchWorker {
         this.redis = redis;
         this.properties = properties;
         this.attemptRepository = attemptRepository;
+        this.notificationRepository = notificationRepository;
         this.providers = providers;
         this.retryPolicy = retryPolicy;
         this.deadLetters = deadLetters;
@@ -228,6 +233,12 @@ public class DispatchWorker {
             return Claim.leavePending();
         }
 
+        boolean stillOwnedByAnotherWorker = attempt.getStatus() == DeliveryStatus.IN_FLIGHT
+                && attempt.getUpdatedAt().plus(properties.dispatch().visibilityTimeout()).isAfter(now);
+        if (stillOwnedByAnotherWorker) {
+            return Claim.leavePending();
+        }
+
         attempt.markInFlight(now);
         attemptRepository.saveAndFlush(attempt);
 
@@ -243,7 +254,7 @@ public class DispatchWorker {
         }
         Instant now = Instant.now();
         attempt.markDelivered(now);
-        attempt.getNotification().recomputeStatus(now);
+        refreshNotificationStatus(attempt, now);
     }
 
     @Transactional
@@ -257,13 +268,23 @@ public class DispatchWorker {
         boolean canRetry = retryable && retryPolicy.hasAttemptsLeft(attempt.getAttemptCount());
         if (canRetry) {
             attempt.markRetrying(now, now.plus(retryPolicy.backoffFor(attempt.getAttemptCount())), error);
-            attempt.getNotification().recomputeStatus(now);
+            refreshNotificationStatus(attempt, now);
             return new Failure(false, attempt.getAttemptCount());
         }
 
         attempt.markFailed(now, error);
-        attempt.getNotification().recomputeStatus(now);
+        refreshNotificationStatus(attempt, now);
         return new Failure(true, attempt.getAttemptCount());
+    }
+
+    private void refreshNotificationStatus(DeliveryAttempt attempt, Instant now) {
+        UUID notificationId = attempt.getNotification().getId();
+        Notification locked = notificationRepository.lockById(notificationId).orElse(null);
+        if (locked == null) {
+            return;
+        }
+        attemptRepository.saveAndFlush(attempt);
+        locked.recomputeStatus(now, attemptRepository.findByNotificationId(notificationId));
     }
 
     private void markProcessed(String idempotencyKey) {

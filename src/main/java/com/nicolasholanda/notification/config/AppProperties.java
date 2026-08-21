@@ -37,6 +37,7 @@ public record AppProperties(
             @Min(1) int maxAttempts,
             @NotNull Duration baseBackoff,
             @NotNull Duration maxBackoff,
+            @NotNull Duration visibilityTimeout,
             @NotNull Duration idempotencyTtl) {
     }
 
